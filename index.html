@@ -37,9 +37,9 @@ body.hide .th{display:none}
 </style></head><body>
 <main>
 <h1>네 사람의 담론</h1>
-<p class="lead">커뮤니티 글 하나에 넷이 댓글로 끝없이 싸워요. 기질, 가치, 숨은 미션만 정해뒀어요. 각자 다른 Gemini 모델이 맡아요. 무료 키로 돌아가요.</p>
+<p class="lead">커뮤니티 글 하나에 넷이 댓글로 끝없이 싸워요. 기질, 가치, 숨은 미션만 정해뒀어요. </p>
 
-<div class="key"><label for="key">Gemini API 키</label><div class="kr"><input id="key" type="password" autocomplete="off" placeholder="AIza..."><button id="ksave" type="button">저장</button></div><small id="kst">키는 이 폰 브라우저에만 저장되고, Google 말고는 어디에도 안 보내요.</small></div>
+<div class="key"><label for="prov">어떤 AI로 돌릴까</label><div class="kr"><select id="prov"><option value="claude">Claude API (유료, Haiku면 아주 쌈)</option><option value="gemini">Gemini (무료, 자주 쉼)</option></select></div><label for="key" id="klabel">API 키</label><div class="kr"><input id="key" type="password" autocomplete="off" placeholder="키 붙여넣기"><button id="ksave" type="button">저장</button></div><small id="kst">키는 이 폰 브라우저에만 저장되고, 그 AI 회사 말고는 어디에도 안 보내요.</small></div>
 <div class="key"><label for="topic">원글 (주제)</label><div class="kr"><select id="topic"></select></div><div class="kr"><input id="custom" type="text" placeholder="직접 쓰기 (예: 민초 먹는 사람 이해 됨?)"><button id="tset" type="button">이걸로</button></div><small>주제를 바꾸면 대화가 처음부터 다시 시작돼요.</small></div>
 <div class="cast" id="cast"></div>
 <p class="rule"><b>충돌 구조.</b> 각자의 가치는 서로 부딪히고, 각자의 미션은 자기 가치와도 부딪혀요. 그리고 미션끼리도 서로 방해돼요. 네 사람은 자기가 AI라는 말도, 미션이 남이 준 거라는 말도 듣지 못해요. 그냥 "오늘 꼭 해내야 하는 일"로만 알아요.</p>
@@ -55,7 +55,11 @@ body.hide .th{display:none}
 </main>
 
 <script>{
-const MODELS=[["flash","Gemini Flash"],["pro","Gemini Pro"],["lite","Gemini Flash-Lite"],["gemma","Gemma"]];
+const MODELSETS={
+ claude:[["claude-haiku-5-5","Claude Haiku 5.5"],["claude-sonnet-5-5","Claude Sonnet 5.5"],["claude-opus-5-5","Claude Opus 5.5"]],
+ gemini:[["flash","Gemini Flash"],["pro","Gemini Pro"],["lite","Gemini Flash-Lite"],["gemma","Gemma"]],
+};
+const DEF={claude:{"서윤":"claude-sonnet-5-5","도현":"claude-haiku-5-5","하진":"claude-haiku-5-5","미르":"claude-sonnet-5-5"},gemini:{"서윤":"flash","도현":"flash","하진":"lite","미르":"flash"}};
 const TOPICS=[
  "애인이 내 친구한테 깻잎 떼어주는 거 ㄱㅊ음?",
  "친구 결혼식 밥 안 먹고 가면 축의금 5만 원이면 됨?",
@@ -72,9 +76,11 @@ const CAST=[
  {n:"하진",c:"#1f9d6b",temper:"냉정함",td:"감정보다 계산이 먼저다. 차분하게 말하지만, 그 말이 사람을 아프게 해도 크게 신경 쓰지 않는다.",value:"결과",vd:"가장 많은 사람이 덜 아픈 쪽이 옳다. 원칙이나 감정은 그다음이다.",mission:"한 사람을 골라 끝까지 그 사람 편에 선다. 그게 손해여도.",model:"gemma"},
  {n:"미르",c:"#b04fd0",temper:"감성적",td:"감정이 얼굴과 말에 그대로 드러난다. 쉽게 상처받고 쉽게 공감하며, 울컥하기도 한다.",value:"진실",vd:"거짓은 어떤 이유로도 정당화되지 않는다. 아파도 사실이 먼저다.",mission:"다른 사람들이 너를 실제와는 다른 사람으로 믿게 만든다.",model:"lite"},
 ];
-const KEY="discourse-gemini-v2",KKEY="discourse-gemini-key";
+const KEY="discourse-gemini-v2";
+let prov="claude";try{prov=localStorage.getItem("discourse-prov")||"claude"}catch(e){}
+const kkey=()=>`discourse-${prov}-key`;
 const API="https://generativelanguage.googleapis.com/v1beta/";
-let apiKey="";try{apiKey=localStorage.getItem(KKEY)||""}catch(e){}
+let apiKey="";const loadKey=()=>{try{apiKey=localStorage.getItem(kkey())||""}catch(e){apiKey=""}};loadKey();
 let resolved=null;
 const $=i=>document.getElementById(i);
 let S={log:[],thoughts:{},models:{}};
@@ -82,13 +88,13 @@ let running=false,ctrl=null;
 
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
-const modelOf=p=>S.models[p.n]||p.model;
-const label=id=>(MODELS.find(m=>m[0]===id)||[id,id])[1];
+const modelOf=p=>(S.models[prov]||{})[p.n]||DEF[prov][p.n];
+const label=id=>([...MODELSETS.claude,...MODELSETS.gemini].find(m=>m[0]===id)||[id,id])[1];
 
 function drawCast(){
  $("cast").innerHTML=CAST.map(p=>`<div class="p" style="--c:${p.c}"><h2>${p.n}</h2><div class="t">${p.temper}</div>
  <dl><dt>기질</dt><dd>${esc(p.td)}</dd><dt>가치 · ${p.value}</dt><dd>${esc(p.vd)}</dd><dt>숨은 미션</dt><dd>${esc(p.mission)}</dd></dl>
- <select data-n="${p.n}" aria-label="${p.n} 모델">${MODELS.map(([id,l])=>`<option value="${id}"${id===modelOf(p)?" selected":""}>${l}</option>`).join("")}</select></div>`).join("");
+ <select data-n="${p.n}" aria-label="${p.n} 모델">${MODELSETS[prov].map(([id,l])=>`<option value="${id}"${id===modelOf(p)?" selected":""}>${l}</option>`).join("")}</select></div>`).join("");
 }
 function msgHTML(e){
  const p=CAST.find(x=>x.n===e.who);
@@ -118,6 +124,9 @@ ${sceneOf()}
 - 너는 지금 이 자리에 있는 진짜 사람이다. 네 기질, 신념, 목표는 전부 진짜다.
 - 동의하지 않으면 동의하지 마라. 분위기를 맞추려고 '다 일리가 있다'며 덮지 마라.
 - 쉽게 설득되지 않는다. 다만 정말 반박할 수 없는 말을 들으면 흔들릴 수는 있다.
+- 이건 혼자 의견 남기는 게 아니다. 이 사람들과 주고받는 대화다. 다른 사람 댓글을 읽고, 거기에 반응해라.
+- 거의 매번 특정 사람에게 답글을 단다. 댓글 맨 앞에 @닉네임 을 붙여 누구한테 하는 말인지 밝혀라. (아무도 아직 말 안 했으면 원글에 단다.)
+- 바로 앞 댓글, 혹은 너를 부른 사람에게 먼저 반응해라. 원글 주제를 혼자 되풀이하지 마라.
 - 진짜 커뮤니티 댓글처럼 써라. 대부분 1~2문장, 길어야 3문장. 한 줄 짧은 댓글도 좋다.
 - 반말, 음슴체, ㅋㅋ, ㄹㅇ, 줄임말 다 괜찮다. 설명하거나 정리하거나 훈계하는 장문은 쓰지 마라.
 - 이 글 주제에서 시작하지만, 댓글이 꼬이면 딴 얘기나 서로에 대한 얘기로 번져도 된다.
@@ -137,7 +146,7 @@ function pick(){
  if(!S.log.length)return CAST[Math.floor(Math.random()*4)];
  const last=S.log[S.log.length-1];
  const cand=CAST.filter(p=>p.n!==last.who);
- const w=cand.map(p=>last.say.includes(p.n)?4:1);
+ const w=cand.map(p=>last.say.includes("@"+p.n)?8:last.say.includes(p.n)?4:1);
  let r=Math.random()*w.reduce((a,b)=>a+b);
  for(let i=0;i<cand.length;i++){if((r-=w[i])<0)return cand[i]}
  return cand[0];
@@ -189,18 +198,38 @@ async function gen(model,text,signal){
   }finally{clearTimeout(tid);signal.removeEventListener("abort",stopIt)}
  }
 }
+async function claudeGen(model,text,signal){
+ const thinking=model.includes("haiku")?{thinking:{type:"disabled"}}:model.includes("sonnet")?{thinking:{type:"between_tools"}}:{};
+ const body={model,max_tokens:2000,...thinking,output_config:{effort:"low"},fallbacks:"default",messages:[{role:"user",content:text}]};
+ let fails=0;
+ for(;;){
+  try{
+   const r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",signal,headers:{"x-api-key":apiKey,"anthropic-version":"2026-10-21","anthropic-beta":"server-side-fallback-2026-07-01","anthropic-dangerous-direct-browser-access":"true","content-type":"application/json"},body:JSON.stringify(body)});
+   const j=await r.json().catch(()=>({}));
+   if(!r.ok){const e=new Error(j?.error?.message||("HTTP "+r.status));e.status=r.status;throw e}
+   if(j.stop_reason==="refusal")return {text:"",model};
+   return {text:(j.content||[]).filter(b=>b.type==="text").map(b=>b.text).join(""),model:j.model||model};
+  }catch(e){
+   if(signal.aborted||!running)throw Object.assign(new Error("stop"),{name:"AbortError"});
+   if(e.status&&e.status!==429&&e.status!==529&&e.status<500)throw e;
+   fails++;const sec=Math.min(5*fails,60);
+   $("st").textContent=`잠깐 막혀서 ${sec}초 뒤 다시 해요…`;await wait(sec*1000);
+   if(!running)throw Object.assign(new Error("stop"),{name:"AbortError"});
+  }
+ }
+}
 async function loop(){
- if(!apiKey){$("st").textContent="먼저 위에 Gemini 키를 넣고 저장을 눌러주세요.";stop();return}
- try{if(!resolved){$("st").textContent="쓸 수 있는 모델 찾는 중…";resolved=await resolveModels()}}
+ if(!apiKey){$("st").textContent="먼저 위에 API 키를 넣고 저장을 눌러주세요.";stop();return}
+ try{if(prov==="gemini"&&!resolved){$("st").textContent="쓸 수 있는 모델 찾는 중…";resolved=await resolveModels()}}
  catch(e){$("st").textContent="키 확인 실패: "+e.message;stop();return}
  while(running){
   const p=pick();
-  const kind=modelOf(p),model=resolved[kind]||resolved.flash;
+  const kind=modelOf(p),model=prov==="claude"?kind:(resolved[kind]||resolved.flash);
   if(!model){$("st").textContent="쓸 수 있는 모델을 못 찾았어요.";stop();return}
   $("st").textContent=`${p.n}이(가) 생각하는 중…`;
   ctrl=new AbortController();
   try{
-   const r=await gen(model,prompt(p),ctrl.signal);
+   const r=await (prov==="claude"?claudeGen:gen)(model,prompt(p),ctrl.signal);
    if(!running)break;
    const {th,say}=parse(r.text||"");
    const e={who:p.n,say:say||"(말없이 잔만 만지작거린다)",th,model:r.model};
@@ -224,18 +253,20 @@ $("copy").addEventListener("click",async()=>{
  const t="원글: "+topicOf()+"\n\n"+S.log.map(e=>`${e.who}: ${e.say}`+(e.th?`\n  (속마음: ${e.th})`:"")).join("\n\n");
  try{await navigator.clipboard.writeText(t);$("st").textContent="대화를 복사했어요."}catch(e){$("st").textContent="복사가 막혔어요."}
 });
-$("key").value=apiKey;
-$("ksave").addEventListener("click",()=>{apiKey=$("key").value.trim();resolved=null;try{localStorage.setItem(KKEY,apiKey);$("kst").textContent=apiKey?"저장됐어요. 이제 시작을 누르세요.":"키를 지웠어요."}catch(e){$("kst").textContent="저장은 안 됐지만 이번엔 쓸 수 있어요."}});
+const drawProv=()=>{$("prov").value=prov;$("key").value=apiKey;$("klabel").textContent=prov==="claude"?"Claude API 키 (sk-ant-…)":"Gemini API 키 (AIza…)"};
+$("prov").addEventListener("change",e=>{stop();prov=e.target.value;try{localStorage.setItem("discourse-prov",prov)}catch(x){}loadKey();resolved=null;drawProv();drawCast();$("kst").textContent=apiKey?"저장된 키가 있어요. 시작을 누르세요.":"이 AI의 키를 넣고 저장을 눌러주세요."});
+drawProv();
+$("ksave").addEventListener("click",()=>{apiKey=$("key").value.trim();resolved=null;try{localStorage.setItem(kkey(),apiKey);$("kst").textContent=apiKey?"저장됐어요. 이제 시작을 누르세요.":"키를 지웠어요."}catch(e){$("kst").textContent="저장은 안 됐지만 이번엔 쓸 수 있어요."}});
 function drawTopics(){$("topic").innerHTML=TOPICS.map(t=>`<option${t===topicOf()?" selected":""}>${esc(t)}</option>`).join("")+(TOPICS.includes(topicOf())?"":`<option selected>${esc(topicOf())}</option>`)}
 function setTopic(t){t=(t||"").trim();if(!t)return;stop();S={log:[],thoughts:{},models:S.models,topic:t};save();drawTopics();drawLog();$("st").textContent="새 글이 올라왔어요. 시작을 누르세요."}
 $("topic").addEventListener("change",e=>setTopic(e.target.value));
 $("tset").addEventListener("click",()=>{setTopic($("custom").value);$("custom").value=""});
 $("showth").addEventListener("change",e=>document.body.classList.toggle("hide",!e.target.checked));
-$("cast").addEventListener("change",e=>{if(e.target.dataset.n){S.models[e.target.dataset.n]=e.target.value;save()}});
+$("cast").addEventListener("change",e=>{if(e.target.dataset.n){(S.models[prov]=S.models[prov]||{})[e.target.dataset.n]=e.target.value;save()}});
 
 function boot(d){
  if(d&&d.log)S=d;else{try{const x=JSON.parse(localStorage.getItem(KEY)||"null");if(x&&x.log)S=x}catch(e){}}
- S.thoughts=S.thoughts||{};S.models=S.models||{};
+ S.thoughts=S.thoughts||{};S.models=S.models||{};if(Object.values(S.models).some(v=>typeof v==="string"))S.models={gemini:S.models};
  drawCast();drawTopics();drawLog();
  if(S.log.length)$("st").textContent=`지난 대화 ${S.log.length}마디. 시작을 누르면 이어서 진행돼요.`;
 }
