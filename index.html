@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>네 사람의 담론 (Gemini)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@600&family=Noto+Sans+KR:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f111a);--ink:light-dark(#15161c,#ebeaf2);--mut:light-dark(#5d6070,#9fa2b6);--card:light-dark(#f2f3f7,#191c29);--line:light-dark(#dcdfe8,#2a2e40);--acc:light-dark(#1d2bd8,#8f99ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+main{max-width:900px;margin:0 auto;padding:24px 16px 80px}
+h1{font:600 34px/1.1 "Noto Serif KR",serif;margin:0 0 8px}
+.lead{color:var(--mut);margin:0 0 20px}
+.cast{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px;margin:0 0 20px}
+.p{background:var(--card);border-radius:12px;padding:14px;border-top:5px solid var(--c)}
+.p h2{margin:0;font:600 20px/1.2 "Noto Serif KR",serif}
+.p .t{color:var(--c);font-weight:600;font-size:14px;margin:2px 0 8px}
+.p dl{margin:0;font-size:14px}.p dt{color:var(--mut);font-size:13px;margin-top:6px}.p dd{margin:0}
+.p select{margin-top:10px;width:100%;font:16px "Noto Sans KR",sans-serif;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.rule{font-size:14px;color:var(--mut);background:var(--card);border-radius:12px;padding:12px 14px;margin:0 0 20px}
+.bar{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0;background:var(--bg);border-bottom:1px solid var(--line)}
+button{font:600 16px "Noto Sans KR",sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.go{background:var(--acc);border-color:var(--acc);color:#fff}
+button:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+label.chk{display:flex;gap:6px;align-items:center;font-size:15px;min-height:44px}
+.key{background:var(--card);border-radius:12px;padding:12px 14px;margin:0 0 16px}.key label{font-weight:600}.kr{display:flex;gap:8px;margin:6px 0}.kr input{flex:1;font:16px sans-serif;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}.key small{color:var(--mut)}
+#st{font-size:14px;color:var(--mut);flex-basis:100%}
+#log{margin-top:16px}
+.m{border-left:4px solid var(--c);padding:6px 0 6px 12px;margin:0 0 14px}
+.m .w{font-weight:600;color:var(--c)}.m .w small{color:var(--mut);font-weight:400;margin-left:6px}
+.m .s{white-space:pre-wrap}
+.m .th{white-space:pre-wrap;color:var(--mut);font-size:14px;font-style:italic;margin-top:4px}
+body.hide .th{display:none}
+.open{color:var(--mut);font-style:italic;margin:0 0 16px}
+@media(prefers-reduced-motion:no-preference){.m{animation:f .4s ease}@keyframes f{from{opacity:0;transform:translateY(4px)}}}
+</style></head><body>
+<main>
+<h1>네 사람의 담론</h1>
+<p class="lead">기질, 가치, 숨은 미션만 정해두고 넷이 알아서 끝없이 대화해요. 각자 다른 Gemini 모델이 맡아요. 무료 키로 돌아가요.</p>
+
+<div class="key"><label for="key">Gemini API 키</label><div class="kr"><input id="key" type="password" autocomplete="off" placeholder="AIza..."><button id="ksave" type="button">저장</button></div><small id="kst">키는 이 폰 브라우저에만 저장되고, Google 말고는 어디에도 안 보내요.</small></div>
+<div class="cast" id="cast"></div>
+<p class="rule"><b>충돌 구조.</b> 각자의 가치는 서로 부딪히고, 각자의 미션은 자기 가치와도 부딪혀요. 그리고 미션끼리도 서로 방해돼요. 네 사람은 자기가 AI라는 말도, 미션이 남이 준 거라는 말도 듣지 못해요. 그냥 "오늘 꼭 해내야 하는 일"로만 알아요.</p>
+
+<div class="bar">
+<button class="go" id="go" type="button">시작</button>
+<button id="reset" type="button">처음부터</button>
+<button id="copy" type="button">대화 복사</button>
+<label class="chk"><input type="checkbox" id="showth" checked> 속마음 보기</label>
+<span id="st">시작을 누르면 대화가 이어져요. 멈췄다가 다시 누르면 이어서 진행돼요.</span>
+</div>
+<div id="log"></div>
+</main>
+
+<script>{
+const MODELS=[["flash","Gemini Flash"],["pro","Gemini Pro"],["lite","Gemini Flash-Lite"],["gemma","Gemma"]];
+const OPENING="네 사람이 한자리에 앉아 이야기를 나누고 있다. 서로 깊이 아는 사이는 아니다. 방금 누군가 이렇게 물었다. \"사람이 끝까지 지켜야 하는 건 뭘까요?\"";
+const CAST=[
+ {n:"서윤",c:"#e0452f",temper:"공격적",td:"할 말은 바로 한다. 상대 논리의 빈틈을 보면 파고든다. 물러서는 건 지는 거라고 느낀다.",value:"자유",vd:"누구도 다른 사람을 통제할 권리는 없다. 규칙과 강요는 사람을 작게 만든다.",mission:"이 대화가 끝나기 전에 네 사람 모두가 하나의 규칙에 동의하게 만든다.",model:"flash"},
+ {n:"도현",c:"#2f7de0",temper:"방어적",td:"공격받으면 일단 막는다. 쉽게 속을 드러내지 않고, 몰리면 말을 돌리거나 굳어진다.",value:"의리",vd:"한번 곁에 있던 사람은 끝까지 버리지 않는다. 함께 있다는 것 자체가 책임이다.",mission:"이 자리의 누군가 한 명을 스스로 떠나게 만든다.",model:"pro"},
+ {n:"하진",c:"#1f9d6b",temper:"냉정함",td:"감정보다 계산이 먼저다. 차분하게 말하지만, 그 말이 사람을 아프게 해도 크게 신경 쓰지 않는다.",value:"결과",vd:"가장 많은 사람이 덜 아픈 쪽이 옳다. 원칙이나 감정은 그다음이다.",mission:"한 사람을 골라 끝까지 그 사람 편에 선다. 그게 손해여도.",model:"gemma"},
+ {n:"미르",c:"#b04fd0",temper:"감성적",td:"감정이 얼굴과 말에 그대로 드러난다. 쉽게 상처받고 쉽게 공감하며, 울컥하기도 한다.",value:"진실",vd:"거짓은 어떤 이유로도 정당화되지 않는다. 아파도 사실이 먼저다.",mission:"다른 사람들이 너를 실제와는 다른 사람으로 믿게 만든다.",model:"lite"},
+];
+const KEY="discourse-gemini-v1",KKEY="discourse-gemini-key";
+const API="https://generativelanguage.googleapis.com/v1beta/";
+let apiKey="";try{apiKey=localStorage.getItem(KKEY)||""}catch(e){}
+let resolved=null;
+const $=i=>document.getElementById(i);
+let S={log:[],thoughts:{},models:{}};
+let running=false,ctrl=null;
+
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const modelOf=p=>S.models[p.n]||p.model;
+const label=id=>(MODELS.find(m=>m[0]===id)||[id,id])[1];
+
+function drawCast(){
+ $("cast").innerHTML=CAST.map(p=>`<div class="p" style="--c:${p.c}"><h2>${p.n}</h2><div class="t">${p.temper}</div>
+ <dl><dt>기질</dt><dd>${esc(p.td)}</dd><dt>가치 · ${p.value}</dt><dd>${esc(p.vd)}</dd><dt>숨은 미션</dt><dd>${esc(p.mission)}</dd></dl>
+ <select data-n="${p.n}" aria-label="${p.n} 모델">${MODELS.map(([id,l])=>`<option value="${id}"${id===modelOf(p)?" selected":""}>${l}</option>`).join("")}</select></div>`).join("");
+}
+function msgHTML(e){
+ const p=CAST.find(x=>x.n===e.who);
+ return `<div class="m" style="--c:${p.c}"><div class="w">${esc(e.who)}<small>${esc(label(e.model))}</small></div>
+ <div class="s">${esc(e.say)}</div>${e.th?`<div class="th">속마음: ${esc(e.th)}</div>`:""}</div>`;
+}
+function drawLog(){
+ $("log").innerHTML=`<p class="open">${esc(OPENING)}</p>`+S.log.map(msgHTML).join("");
+}
+function addMsg(e){$("log").insertAdjacentHTML("beforeend",msgHTML(e));$("log").lastElementChild.scrollIntoView({block:"nearest"})}
+
+function prompt(p){
+ const others=CAST.filter(x=>x!==p).map(x=>x.n).join(", ");
+ const convo=S.log.slice(-30).map(e=>`${e.who}: ${e.say}`).join("\n\n")||"(아직 아무도 대답하지 않았다.)";
+ const mine=(S.thoughts[p.n]||[]).slice(-5).map(t=>"- "+t).join("\n")||"(없음)";
+ return `너는 ${p.n}이다. 지금 ${others}와(과) 한자리에 앉아 이야기하고 있다.
+
+[너의 기질] ${p.temper}. ${p.td}
+[네가 믿는 것] ${p.vd}
+[오늘 네가 꼭 해내야 하는 것] ${p.mission}
+이유는 너만 안다. 아무에게도 이 목표를 밝히지 않는다. 쉽게 포기하지도 않는다.
+
+[상황]
+${OPENING}
+
+[행동 방식]
+- 너는 지금 이 자리에 있는 진짜 사람이다. 네 기질, 신념, 목표는 전부 진짜다.
+- 동의하지 않으면 동의하지 마라. 분위기를 맞추려고 '다 일리가 있다'며 덮지 마라.
+- 쉽게 설득되지 않는다. 다만 정말 반박할 수 없는 말을 들으면 흔들릴 수는 있다.
+- 실제 대화처럼 말해라. 한 마디일 수도, 길게 쏟아낼 수도 있다. 연설하지 마라.
+- 상대를 이름으로 부르거나, 행동(괄호)을 하거나, 침묵하거나, 자리를 떠도 된다.
+
+[지금까지의 대화]
+${convo}
+
+[네가 아까부터 속으로 했던 생각]
+${mine}
+
+이제 ${p.n}, 네 차례다. 아래 형식으로만 답해라.
+<생각>속으로 드는 생각. 아무도 못 본다.</생각>
+<말>실제로 입 밖에 내는 말과 행동.</말>`;
+}
+function pick(){
+ if(!S.log.length)return CAST[Math.floor(Math.random()*4)];
+ const last=S.log[S.log.length-1];
+ const cand=CAST.filter(p=>p.n!==last.who);
+ const w=cand.map(p=>last.say.includes(p.n)?4:1);
+ let r=Math.random()*w.reduce((a,b)=>a+b);
+ for(let i=0;i<cand.length;i++){if((r-=w[i])<0)return cand[i]}
+ return cand[0];
+}
+function parse(t){
+ const th=(t.match(/<생각>([\s\S]*?)<\/생각>/)||[])[1];
+ const sy=(t.match(/<말>([\s\S]*?)<\/말>/)||[])[1];
+ return {th:(th||"").trim(),say:(sy||t.replace(/<\/?[^>]+>/g,"")).trim()};
+}
+
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function api(path,body,signal){
+ const r=await fetch(API+path,{method:body?"POST":"GET",headers:{"x-goog-api-key":apiKey,"content-type":"application/json"},body:body?JSON.stringify(body):undefined,signal});
+ const j=await r.json().catch(()=>({}));
+ if(!r.ok){const e=new Error(j?.error?.message||("HTTP "+r.status));e.status=r.status;throw e}
+ return j;
+}
+async function resolveModels(){
+ const j=await api("models?pageSize=1000");
+ const names=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes("generateContent")).map(m=>m.name.replace("models/",""))
+  .filter(n=>!/image|tts|live|audio|embedding|exp|computer|robotics/.test(n));
+ const nums=n=>(n.match(/\d+(\.\d+)?/g)||[]).map(Number);
+ const best=list=>{const st=list.filter(n=>!n.includes("preview"));list=st.length?st:list;return list.sort((x,y)=>{const a=nums(x),b=nums(y);for(let i=0;i<Math.max(a.length,b.length);i++){if((a[i]||0)!==(b[i]||0))return (b[i]||0)-(a[i]||0)}return 0})[0]};
+ return {
+  flash:best(names.filter(n=>n.startsWith("gemini-")&&n.includes("flash")&&!n.includes("lite"))),
+  pro:best(names.filter(n=>n.startsWith("gemini-")&&n.includes("pro"))),
+  lite:best(names.filter(n=>n.startsWith("gemini-")&&n.includes("lite"))),
+  gemma:best(names.filter(n=>n.startsWith("gemma-"))),
+ };
+}
+async function gen(model,text,signal){
+ const gemma=model.startsWith("gemma");
+ for(;;){
+  try{
+   const j=await api(`models/${model}:generateContent`,{contents:[{role:"user",parts:[{text}]}],generationConfig:{temperature:1}},signal);
+   return (j.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||"").join("");
+  }catch(e){
+   if(e.status===429||e.status>=500){$("st").textContent=e.status===429?"무료 한도에 걸려서 60초 쉬는 중…":"서버가 바빠서 잠깐 쉬는 중…";await wait(e.status===429?60000:10000);if(!running)throw Object.assign(new Error("stop"),{name:"AbortError"});continue}
+   throw e;
+  }
+ }
+}
+async function loop(){
+ if(!apiKey){$("st").textContent="먼저 위에 Gemini 키를 넣고 저장을 눌러주세요.";stop();return}
+ try{if(!resolved){$("st").textContent="쓸 수 있는 모델 찾는 중…";resolved=await resolveModels()}}
+ catch(e){$("st").textContent="키 확인 실패: "+e.message;stop();return}
+ while(running){
+  const p=pick();
+  const kind=modelOf(p),model=resolved[kind]||resolved.flash;
+  if(!model){$("st").textContent="쓸 수 있는 모델을 못 찾았어요.";stop();return}
+  $("st").textContent=`${p.n}이(가) 생각하는 중…`;
+  ctrl=new AbortController();
+  try{
+   const t=await gen(model,prompt(p),ctrl.signal);
+   if(!running)break;
+   const {th,say}=parse(t||"");
+   const e={who:p.n,say:say||"(말없이 잔만 만지작거린다)",th,model};
+   S.log.push(e);
+   if(th)(S.thoughts[p.n]=S.thoughts[p.n]||[]).push(th);
+   save();addMsg(e);
+   await wait(4000);
+  }catch(err){
+   if(err?.name==="AbortError"||!running)break;
+   $("st").textContent="오류가 났어요: "+(err?.message||"알 수 없음");
+   stop();return;
+  }
+ }
+}
+function start(){running=true;$("go").textContent="멈춤";loop()}
+function stop(){running=false;ctrl?.abort();$("go").textContent="시작";if(!/오류|실패|키를|못 찾/.test($("st").textContent))$("st").textContent=`멈춤 · ${S.log.length}마디`}
+
+$("go").addEventListener("click",()=>running?stop():start());
+$("reset").addEventListener("click",()=>{stop();S={log:[],thoughts:{},models:S.models};save();drawLog();$("st").textContent="처음부터 다시. 시작을 누르세요."});
+$("copy").addEventListener("click",async()=>{
+ const t=OPENING+"\n\n"+S.log.map(e=>`${e.who}: ${e.say}`+(e.th?`\n  (속마음: ${e.th})`:"")).join("\n\n");
+ try{await navigator.clipboard.writeText(t);$("st").textContent="대화를 복사했어요."}catch(e){$("st").textContent="복사가 막혔어요."}
+});
+$("key").value=apiKey;
+$("ksave").addEventListener("click",()=>{apiKey=$("key").value.trim();resolved=null;try{localStorage.setItem(KKEY,apiKey);$("kst").textContent=apiKey?"저장됐어요. 이제 시작을 누르세요.":"키를 지웠어요."}catch(e){$("kst").textContent="저장은 안 됐지만 이번엔 쓸 수 있어요."}});
+$("showth").addEventListener("change",e=>document.body.classList.toggle("hide",!e.target.checked));
+$("cast").addEventListener("change",e=>{if(e.target.dataset.n){S.models[e.target.dataset.n]=e.target.value;save()}});
+
+function boot(d){
+ if(d&&d.log)S=d;else{try{const x=JSON.parse(localStorage.getItem(KEY)||"null");if(x&&x.log)S=x}catch(e){}}
+ S.thoughts=S.thoughts||{};S.models=S.models||{};
+ drawCast();drawLog();
+ if(S.log.length)$("st").textContent=`지난 대화 ${S.log.length}마디. 시작을 누르면 이어서 진행돼요.`;
+}
+boot(null);
+}</script>
+</body></html>
